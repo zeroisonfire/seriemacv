@@ -13,9 +13,9 @@ classifiers = [
     "License :: OSI Approved :: GNU Affero General Public License v3",
 ]
 dependencies = [
-    "mcp>=2,<3",
-    "playwright>=1.50,<2",
-    "pydantic>=2.12,<3",
+    "mcp>=2.2,<3",
+    "playwright>=1.65.2,<2",
+    "pydantic>=2.14.2,<3",
     "python-docx>=1.2,<2",
     "ruamel.yaml>=0.18,<0.20",
 ]
