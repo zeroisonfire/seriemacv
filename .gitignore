@@ -185,3 +185,9 @@ cython_debug/
 
 # Local browser profiles, caches, and runtime state
 /.seriemacv/
+
+# Local security remediation plan
+/.plano-seguranca-agents.md
+
+# Local product roadmap
+/.planejamento-futuro.md
