@@ -64,6 +64,9 @@ class ResumeVariant(StrictModel):
     id: str = Field(min_length=1)
     job_id: str | None = None
     style: ResumeStyleId | None = None
+    print_profile: str | None = Field(
+        default=None, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    )
     selection: VariantSelection = Field(default_factory=VariantSelection)
 
     @field_validator("id")

@@ -151,6 +151,12 @@ manifesto, template e CSS; o hash do próprio artefato impede reutilização ap�
 alteração externa. Assim, qualquer atualização dos dados YAML invalida o PDF, mesmo
 quando o campo alterado não é impresso. Variantes de vaga preservam artefatos
 próprios e sempre passam pelo renderer, sem reutilizar o cache canônico.
+HTML e PDF podem usar um perfil editorial localizado configurado por projeto ou
+variante. O perfil controla as seções de competências, a ordem dos registros e
+a seleção independente das responsabilidades e dos destaques. O renderizador
+resolve os itens selecionados nos registros existentes e rejeita referências
+desatualizadas. As quebras e continuações explícitas pertencem ao perfil. O HTML
+editorial também participa da assinatura do cache canônico.
 Layouts com faixas laterais coloridas usam uma única faixa fixa de impressão e um
 quadro paginado de apresentação, cujo cabeçalho e rodapé repetidos preservam o
 espaçamento do conteúdo sem criar emendas no fundo. No `timeline`, a quebra evita

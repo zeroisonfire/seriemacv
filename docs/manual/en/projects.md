@@ -61,6 +61,22 @@ The two schemas are strict: application translations cannot be embedded under
 Set `show_link_urls: true` to display full profile link addresses instead of link
 names in Markdown, HTML, PDF and DOCX. The default is `false` (names only).
 
+Set `resume_print_profile: general` to use an editorial layout for the general
+HTML and PDF. Save one file per language under `resume/profiles/general/`, for
+example `en.yml`. A job variant can opt into its own profile with
+`print_profile` in its variant manifest. An explicit `--style` selects the
+standard layout for that render. Markdown and DOCX use the standard layout.
+
+The profile file uses `schema_version: 1`, `competencies_title`, `competencies`
+(entries with `label` and `text`), `technical_title`, `technical_groups` (each
+with `title` and `entries`), `continuation` (localized label), and
+`experience` (ordered records with an `id`). Each experience may set
+`page_break_before` and `continue_after` (the number of selected responsibilities
+before the continuation). Optional `bullets` and `highlights` are ordered lists of
+SHA-256 hashes of the exact UTF-8 text in that language. Omit a list to include
+all its items, or use an empty list to exclude them. A changed selected item
+requires refreshing its hash. A stale selection stops the render.
+
 Projects created before `resume_style` or `resume_color` existed remain compatible and
 use `clean` and mascot green `#647D74`.
 Unknown configuration fields are rejected to expose spelling mistakes early.

@@ -24,6 +24,7 @@ from docx.shared import Mm, Pt, RGBColor
 from seriemacv.career import CareerDocument, Education, Experience, Skill
 from seriemacv.i18n import translate
 from seriemacv.operations import record_cache
+from seriemacv.print_profiles import PrintProfile, select_items
 from seriemacv.privacy import redact_sensitive_text
 from seriemacv.styles import (
     ResumeStyleId,
@@ -176,8 +177,11 @@ def render_html(
     resume_color: str | None = None,
     preserve_record_order: bool = False,
     show_link_urls: bool = False,
+    print_profile: PrintProfile | None = None,
 ) -> str:
     presentation = _presentation(career, locale, preserve_record_order, show_link_urls)
+    if print_profile is not None:
+        return _editorial_html(presentation, locale, print_profile)
     style = resolve_resume_color(load_style(style_id), resume_color)
     _ensure_supported(style.manifest, "html")
     header, main, sidebar = _html_parts(presentation, style.manifest)
@@ -248,6 +252,7 @@ def write_resume(
     resume_color: str | None = None,
     variant_id: str | None = None,
     show_link_urls: bool = False,
+    print_profile: PrintProfile | None = None,
 ) -> Path:
     if variant_id is not None and not re.fullmatch(
         r"[a-z0-9]+(?:-[a-z0-9]+)*", variant_id
@@ -271,6 +276,7 @@ def write_resume(
         resume_color=resume_color,
         variant_id=variant_id,
         show_link_urls=show_link_urls,
+        print_profile=print_profile,
     )
     if output_format == "pdf" and variant_id is None:
         record_cache(current)
@@ -293,6 +299,7 @@ def write_resume(
             resume_color,
             preserve_record_order=variant_id is not None,
             show_link_urls=show_link_urls,
+            print_profile=print_profile,
         ).encode()
     elif output_format == "pdf":
         content = (pdf_renderer or PlaywrightPdfRenderer()).render(
@@ -303,6 +310,7 @@ def write_resume(
                 resume_color,
                 preserve_record_order=variant_id is not None,
                 show_link_urls=show_link_urls,
+                print_profile=print_profile,
             )
         )
     else:
@@ -321,7 +329,7 @@ def write_resume(
         metadata = {
             "schema_version": _PDF_CACHE_VERSION,
             "input_sha256": _pdf_cache_key(
-                career, locale, style_id, resume_color, show_link_urls
+                career, locale, style_id, resume_color, show_link_urls, print_profile
             ),
             "artifact_sha256": hashlib.sha256(content).hexdigest(),
         }
@@ -342,6 +350,7 @@ def is_resume_current(
     resume_color: str | None = None,
     variant_id: str | None = None,
     show_link_urls: bool = False,
+    print_profile: PrintProfile | None = None,
 ) -> bool:
     """Return whether a canonical PDF matches all current render inputs."""
     if output_format != "pdf" or variant_id is not None:
@@ -360,7 +369,9 @@ def is_resume_current(
     return (
         metadata.get("schema_version") == _PDF_CACHE_VERSION
         and metadata.get("input_sha256")
-        == _pdf_cache_key(career, locale, style_id, resume_color, show_link_urls)
+        == _pdf_cache_key(
+            career, locale, style_id, resume_color, show_link_urls, print_profile
+        )
         and metadata.get("artifact_sha256") == artifact_hash
     )
 
@@ -375,6 +386,7 @@ def _pdf_cache_key(
     style_id: ResumeStyleId,
     resume_color: str | None,
     show_link_urls: bool,
+    print_profile: PrintProfile | None,
 ) -> str:
     style = load_style(style_id)
     payload = {
@@ -388,6 +400,10 @@ def _pdf_cache_key(
         "template": style.template,
         "css": style.css,
     }
+    if print_profile is not None:
+        payload["print_html"] = render_html(
+            career, locale, show_link_urls=show_link_urls, print_profile=print_profile
+        )
     encoded = json.dumps(
         payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
@@ -788,6 +804,152 @@ def _html_records(
         title,
         "".join(articles),
         section_class="experience" if experience else None,
+    )
+
+
+_EDITORIAL_CSS = """
+@page { size: A4; margin: 11mm 15mm 10mm; }
+@page final { size: A4; margin: 9mm 15mm 8mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 11pt/1.22 Arial, sans-serif; color: #202833; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; }
+header { margin-bottom: 8pt; }
+h1 { font-size: 22pt; letter-spacing: -.35pt; color: #172638; }
+header p { margin-top: 2pt; }
+.title { color: #244a62; font-weight: bold; font-size: 12pt; }
+a { color: #244a62; text-underline-offset: 2px; overflow-wrap: anywhere; }
+header a + a { margin-left: 10pt; }
+h2 { border-bottom: .6pt solid #8499a7; color: #244a62; font-size: 13.5pt;
+     margin: 8pt 0 4pt; padding-bottom: 2pt; }
+h3 { color: #172638; font-size: 11.3pt; margin: 6pt 0 1.5pt; }
+h2, h3, .dates { break-after: avoid; }
+article > ul:first-of-type { break-before: avoid; }
+p, li { orphans: 2; widows: 2; }
+.quick p + p { margin-top: 2pt; }
+article > p { margin-bottom: 4pt; }
+.dates { color: #445567; }
+.continued { font-size: 9pt; font-weight: normal; }
+ul { padding-left: 13pt; }
+li { padding-left: 1pt; margin-bottom: 2.2pt; break-inside: avoid; }
+.technical { font-size: 10.5pt; line-height: 1.2; }
+dt, dd { display: inline; }
+dt { font-weight: bold; }
+dt::after { content: ". "; }
+dl > div { margin-bottom: 2.1pt; break-inside: avoid; }
+.sheet + .sheet { break-before: page; }
+.sheet:last-child:not(:first-child) { page: final; }
+.sheet:last-child:not(:first-child) h2 { margin-top: 5pt; }
+.sheet:last-child:not(:first-child) h3 { margin-top: 4pt; }
+.sheet:last-child:not(:first-child) article > p { margin-bottom: 2pt; }
+@media screen {
+  body { background: #edf0f2; }
+  .sheet { background: white; width: min(100%, 210mm); margin: 12pt auto; padding: 14mm 16mm; }
+}
+"""
+
+
+def _editorial_html(
+    presentation: ResumePresentation, locale: str, profile: PrintProfile
+) -> str:
+    career = presentation.career
+    labels = presentation.labels
+    name = escape(career.profile.name)
+    links = " ".join(
+        f'<a href="{escape(url, quote=True)}">{_link_text(label, url, presentation.show_link_urls)}</a>'
+        for label, url in presentation.links
+    )
+    contact = " | ".join(escape(item) for item in presentation.contacts)
+    opening = (
+        f'<header><h1>{name}</h1><p class="title">{escape(career.profile.title)}</p>'
+        f"<p>{contact}</p><p>{links}</p></header>"
+    )
+    if career.summary:
+        opening += _html_section(labels["summary"], f"<p>{escape(career.summary)}</p>")
+    opening += _html_section(
+        profile.competencies_title,
+        "".join(
+            f"<p><strong>{escape(entry.label)}:</strong> {escape(entry.text)}</p>"
+            for entry in profile.competencies
+        ),
+        section_class="quick",
+    )
+    sheets = [[opening]]
+    records = {record.id: record for record in presentation.experience}
+    seen: set[str] = set()
+    for index, selection in enumerate(profile.experience):
+        if selection.id in seen or selection.id not in records:
+            raise ValueError(
+                f"duplicate or unknown print profile experience: {selection.id}"
+            )
+        seen.add(selection.id)
+        record = records[selection.id]
+        bullets = select_items(record.bullets, selection.bullets, record.id, "bullets")
+        highlights = select_items(
+            record.highlights, selection.highlights, record.id, "highlights"
+        )
+        if selection.page_break_before:
+            sheets.append([])
+        if index == 0:
+            sheets[-1].append(f"<h2>{escape(labels['experience'])}</h2>")
+        split = selection.continue_after
+        if split is not None and split >= len(bullets):
+            raise ValueError(
+                f"print profile continuation needs more bullets for {record.id}"
+            )
+        sheets[-1].append(
+            _editorial_experience(record, labels, bullets[:split], highlights)
+        )
+        if split is not None:
+            sheets.append(
+                [
+                    _editorial_experience(
+                        record, labels, bullets[split:], [], profile.continuation
+                    )
+                ]
+            )
+    if presentation.education:
+        sheets[-1].append(
+            _html_records(labels["education"], presentation.education, labels, False)
+        )
+    technical = []
+    for group in profile.technical_groups:
+        rows = "".join(
+            f"<div><dt>{escape(entry.label)}</dt><dd>{escape(entry.text)}</dd></div>"
+            for entry in group.entries
+        )
+        technical.append(f"<h3>{escape(group.title)}</h3><dl>{rows}</dl>")
+    sheets[-1].append(
+        _html_section(
+            profile.technical_title, "".join(technical), section_class="technical"
+        )
+    )
+    if career.profile.languages:
+        sheets[-1].append(
+            _html_section(labels["languages"], _html_list(career.profile.languages))
+        )
+    body = "".join(f'<div class="sheet">{"".join(sheet)}</div>' for sheet in sheets)
+    return (
+        f'<!doctype html><html lang="{escape(locale, quote=True)}"><head>'
+        f'<meta charset="utf-8"><title>{name}</title><style>{_EDITORIAL_CSS}</style>'
+        f"</head><body><main>{body}</main></body></html>"
+    )
+
+
+def _editorial_experience(
+    record: Experience,
+    labels: dict[str, str],
+    bullets: list[str],
+    highlights: list[str],
+    continuation: str | None = None,
+) -> str:
+    heading = escape(_record_heading(record, True))
+    if continuation:
+        heading += f' <span class="continued">({escape(continuation)})</span>'
+    return (
+        f'<article data-experience-id="{escape(record.id, quote=True)}"><h3>{heading}</h3>'
+        f'<p class="dates">{escape(_details(record, labels, True))}</p>'
+        f"{_html_highlights(highlights, labels) if highlights else ''}"
+        f"{_html_list(bullets) if bullets else ''}</article>"
     )
 
 

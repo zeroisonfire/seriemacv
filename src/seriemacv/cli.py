@@ -69,6 +69,7 @@ from seriemacv.operations import (
     load_operation_settings,
     utf8_size,
 )
+from seriemacv.print_profiles import load_print_profile
 from seriemacv.privacy import redact_sensitive_text
 from seriemacv.project import (
     ProjectAlreadyExistsError,
@@ -954,6 +955,14 @@ def _run_resume_command(args: argparse.Namespace) -> int:
         )
         output_paths = []
         output_states = []
+        profile_id = (
+            variant.print_profile if variant else configuration.resume_print_profile
+        )
+        print_profile = (
+            load_print_profile(project_path, profile_id, locale)
+            if not args.style and any(fmt in {"html", "pdf"} for fmt in args.format)
+            else None
+        )
         for output_format in args.format:
             cached = is_resume_current(
                 project_path,
@@ -964,6 +973,7 @@ def _run_resume_command(args: argparse.Namespace) -> int:
                 resume_color=configuration.resume_color,
                 variant_id=args.variant,
                 show_link_urls=configuration.show_link_urls,
+                print_profile=print_profile,
             )
             output_paths.append(
                 write_resume(
@@ -975,6 +985,7 @@ def _run_resume_command(args: argparse.Namespace) -> int:
                     resume_color=configuration.resume_color,
                     variant_id=args.variant,
                     show_link_urls=configuration.show_link_urls,
+                    print_profile=print_profile,
                 )
             )
             output_states.append("cached" if cached else "rendered")

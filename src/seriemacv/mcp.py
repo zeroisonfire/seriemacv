@@ -43,6 +43,7 @@ from seriemacv.jobs import JobDocument, job_path, load_job, load_jobs, save_job
 from seriemacv.matching import match_job
 from seriemacv.mcp_changes import ChangeDiff, ChangeManager, PreparedChange
 from seriemacv.operations import OperationRecorder, load_operation_settings, utf8_size
+from seriemacv.print_profiles import load_print_profile
 from seriemacv.privacy import redact_sensitive_text
 from seriemacv.project import (
     load_project_configuration,
@@ -884,6 +885,14 @@ def _prepare_resume_render(
         style or (variant.style if variant else None) or configuration.resume_style
     )
     manifest = load_style(style_id).manifest
+    profile_id = (
+        variant.print_profile if variant else configuration.resume_print_profile
+    )
+    print_profile = (
+        load_print_profile(project_path, profile_id, locale)
+        if style is None and output_format in {"html", "pdf"}
+        else None
+    )
     if output_format not in manifest.supported_formats:
         raise ValueError(
             f"style '{style_id}' does not support format '{output_format}'"
@@ -915,6 +924,7 @@ def _prepare_resume_render(
                     "format": output_format,
                     "locale": locale,
                     "style": style_id,
+                    "print_profile": profile_id if print_profile is not None else None,
                     "variant_id": variant_id,
                 },
             )
@@ -929,6 +939,7 @@ def _prepare_resume_render(
             resume_color=configuration.resume_color,
             variant_id=variant_id,
             show_link_urls=configuration.show_link_urls,
+            print_profile=print_profile,
         ),
         warnings=(
             ["PDF confirmation launches local Playwright when the cache is stale."]

@@ -24,6 +24,7 @@ from seriemacv.applications import (
 from seriemacv.career import SavedAnswer, load_career, load_localized_career
 from seriemacv.jobs import load_job
 from seriemacv.operations import record_browser_call
+from seriemacv.print_profiles import load_print_profile
 from seriemacv.project import load_project_configuration
 from seriemacv.renderer import write_resume
 from seriemacv.variants import list_variants, load_variant, load_variant_career
@@ -781,9 +782,11 @@ def _prepare_resume_attachment(
     if document.variant_id:
         variant, career = load_variant_career(project_path, document.variant_id, locale)
         style_id = variant.style or configuration.resume_style
+        profile_id = variant.print_profile
     else:
         career = load_localized_career(project_path, locale)
         style_id = configuration.resume_style
+        profile_id = configuration.resume_print_profile
     resume = write_resume(
         project_path,
         career,
@@ -793,6 +796,7 @@ def _prepare_resume_attachment(
         resume_color=configuration.resume_color,
         variant_id=document.variant_id,
         show_link_urls=configuration.show_link_urls,
+        print_profile=load_print_profile(project_path, profile_id, locale),
     )
     relative_resume = resume.relative_to(project_path).as_posix()
     attachments = [*document.attachments]

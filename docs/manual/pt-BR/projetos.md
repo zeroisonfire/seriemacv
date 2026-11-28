@@ -62,6 +62,24 @@ campo `catalog` dentro do locale de carreira.
 Use `show_link_urls: true` para exibir apenas os endereços completos dos links do
 perfil em Markdown, HTML, PDF e DOCX. O padrão é `false` (apenas os nomes).
 
+Use `resume_print_profile: general` para aplicar uma apresentação editorial ao
+HTML e ao PDF gerais. Salve um arquivo por idioma em `resume/profiles/general/`,
+por exemplo `pt-BR.yml`. Uma variante de vaga pode declarar um perfil próprio
+com `print_profile` no manifesto da variante. O parâmetro explícito `--style`
+seleciona a apresentação padrão naquela geração. Markdown e DOCX usam a
+apresentação padrão.
+
+O arquivo do perfil usa `schema_version: 1`, `competencies_title`,
+`competencies` (itens com `label` e `text`), `technical_title`,
+`technical_groups` (grupos com `title` e `entries`), `continuation` (rótulo
+localizado) e `experience` (registros ordenados por `id`). Cada experiência pode
+definir `page_break_before` e `continue_after` (número de responsabilidades
+selecionadas antes da continuação). `bullets` e `highlights` são listas opcionais
+e ordenadas de hashes SHA-256 do texto exato em UTF-8 naquele idioma. Omita a
+lista para incluir todos os itens ou use uma lista vazia para excluí-los.
+Ao editar um item selecionado, atualize seu hash. Uma seleção desatualizada
+interrompe a geração.
+
 Projetos criados antes de `resume_style` ou `resume_color` continuam compatíveis e usam
 `clean` e o verde do mascote `#647D74`. Campos desconhecidos na configuração são
 rejeitados para revelar erros de digitação cedo.
