@@ -41,23 +41,20 @@ date_format: '{month} {year}'
 
 
 class LocalizedCareerTests(unittest.TestCase):
-    def test_locale_experience_allows_only_one_highlight(self) -> None:
-        with self.assertRaisesRegex(ValueError, "at most 1 item"):
-            CareerLocaleDocument.model_validate(
-                {
-                    "schema_version": 1,
-                    "locale": "en",
-                    "experience": {
-                        "example": {
-                            "title": "Engineer",
-                            "highlights": [
-                                "Primary achievement.",
-                                "Secondary achievement.",
-                            ],
-                        }
-                    },
-                }
-            )
+    def test_locale_experience_preserves_multiple_highlights(self) -> None:
+        locale = CareerLocaleDocument.model_validate(
+            {
+                "schema_version": 1,
+                "locale": "en",
+                "experience": {
+                    "example": {
+                        "title": "Engineer",
+                        "highlights": ["First.", "Second."],
+                    }
+                },
+            }
+        )
+        self.assertEqual(locale.experience["example"].highlights, ["First.", "Second."])
 
     def test_composes_facts_and_renders_multiple_formats(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -65,7 +62,11 @@ class LocalizedCareerTests(unittest.TestCase):
             create_project(project_path, project_name="Career", resume_language="en")
             (project_path / "career.yml").write_text(FACTS, encoding="utf-8")
             (project_path / "career.locales" / "en.yml").write_text(
-                LOCALE, encoding="utf-8"
+                LOCALE.replace(
+                    "highlights: [Built a localized feature.]",
+                    "highlights: [Built a localized feature., Delivered another result.]",
+                ),
+                encoding="utf-8",
             )
             (project_path / "i18n" / "en.yml").write_text(I18N, encoding="utf-8")
 
@@ -74,7 +75,8 @@ class LocalizedCareerTests(unittest.TestCase):
             self.assertEqual(career.profile.title, "Engineer")
             self.assertEqual(career.experience[0].title, "Developer")
             self.assertEqual(
-                career.experience[0].highlights, ["Built a localized feature."]
+                career.experience[0].highlights,
+                ["Built a localized feature.", "Delivered another result."],
             )
             self.assertEqual(
                 main(
@@ -92,6 +94,12 @@ class LocalizedCareerTests(unittest.TestCase):
             )
             self.assertTrue((project_path / "exports" / "resume.en.md").is_file())
             self.assertTrue((project_path / "exports" / "resume.en.html").is_file())
+            for suffix in ("md", "html"):
+                output = (project_path / "exports" / f"resume.en.{suffix}").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn("Built a localized feature.", output)
+                self.assertIn("Delivered another result.", output)
 
     def test_custom_language_keeps_resume_wording_separate_from_i18n(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
