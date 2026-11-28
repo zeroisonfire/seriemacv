@@ -19,22 +19,16 @@ from seriemacv.variants import (
 
 
 class ResumeVariantTests(unittest.TestCase):
-    def test_variant_experience_allows_only_one_highlight(self) -> None:
-        with self.assertRaisesRegex(ValueError, "at most 1 item"):
-            ResumeVariantLocale.model_validate(
-                {
-                    "schema_version": 1,
-                    "locale": "en",
-                    "experience": {
-                        "example": {
-                            "highlights": [
-                                "Primary achievement.",
-                                "Secondary achievement.",
-                            ]
-                        }
-                    },
-                }
-            )
+    def test_variant_experience_preserves_multiple_highlights(self) -> None:
+        locale = ResumeVariantLocale.model_validate(
+            {
+                "schema_version": 1,
+                "locale": "en",
+                "evidence_ids": ["example"],
+                "experience": {"example": {"highlights": ["First.", "Second."]}},
+            }
+        )
+        self.assertEqual(locale.experience["example"].highlights, ["First.", "Second."])
 
     def test_variant_selects_reorders_and_overrides_localized_content(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
