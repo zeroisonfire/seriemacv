@@ -963,6 +963,7 @@ def _run_resume_command(args: argparse.Namespace) -> int:
                 style_id=style_id,
                 resume_color=configuration.resume_color,
                 variant_id=args.variant,
+                show_link_urls=configuration.show_link_urls,
             )
             output_paths.append(
                 write_resume(
@@ -973,6 +974,7 @@ def _run_resume_command(args: argparse.Namespace) -> int:
                     style_id=style_id,
                     resume_color=configuration.resume_color,
                     variant_id=args.variant,
+                    show_link_urls=configuration.show_link_urls,
                 )
             )
             output_states.append("cached" if cached else "rendered")

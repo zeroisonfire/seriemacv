@@ -41,7 +41,7 @@ _FILENAMES = {
     "pdf": "pdf",
     "docx": "docx",
 }
-_PDF_CACHE_VERSION = 3
+_PDF_CACHE_VERSION = 4
 _EXPERIENCE_PAGINATION_CSS = (
     ".experience article, .experience ul, .experience li { break-inside: auto; }\n"
     ".experience .timeline-record { break-inside: auto; }"
@@ -58,6 +58,7 @@ class ResumePresentation:
     labels: dict[str, str]
     contacts: tuple[str, ...]
     links: tuple[tuple[str, str], ...]
+    show_link_urls: bool
     experience: list[Experience]
     education: list[Education]
 
@@ -101,8 +102,9 @@ def render_markdown(
     locale: ResumeLocale,
     style_id: ResumeStyleId = "clean",
     preserve_record_order: bool = False,
+    show_link_urls: bool = False,
 ) -> str:
-    presentation = _presentation(career, locale, preserve_record_order)
+    presentation = _presentation(career, locale, preserve_record_order, show_link_urls)
     style = load_style(style_id).manifest
     _ensure_supported(style, "markdown")
     variant = style.markdown_variant
@@ -173,8 +175,9 @@ def render_html(
     style_id: ResumeStyleId = "clean",
     resume_color: str | None = None,
     preserve_record_order: bool = False,
+    show_link_urls: bool = False,
 ) -> str:
-    presentation = _presentation(career, locale, preserve_record_order)
+    presentation = _presentation(career, locale, preserve_record_order, show_link_urls)
     style = resolve_resume_color(load_style(style_id), resume_color)
     _ensure_supported(style.manifest, "html")
     header, main, sidebar = _html_parts(presentation, style.manifest)
@@ -196,8 +199,9 @@ def render_docx(
     style_id: ResumeStyleId = "clean",
     resume_color: str | None = None,
     preserve_record_order: bool = False,
+    show_link_urls: bool = False,
 ) -> bytes:
-    presentation = _presentation(career, locale, preserve_record_order)
+    presentation = _presentation(career, locale, preserve_record_order, show_link_urls)
     base_style = load_style(style_id).manifest
     style = resolve_resume_color(load_style(style_id), resume_color).manifest
     _ensure_supported(style, "docx")
@@ -243,6 +247,7 @@ def write_resume(
     style_id: ResumeStyleId = "clean",
     resume_color: str | None = None,
     variant_id: str | None = None,
+    show_link_urls: bool = False,
 ) -> Path:
     if variant_id is not None and not re.fullmatch(
         r"[a-z0-9]+(?:-[a-z0-9]+)*", variant_id
@@ -265,6 +270,7 @@ def write_resume(
         style_id=style_id,
         resume_color=resume_color,
         variant_id=variant_id,
+        show_link_urls=show_link_urls,
     )
     if output_format == "pdf" and variant_id is None:
         record_cache(current)
@@ -273,7 +279,11 @@ def write_resume(
     content: bytes
     if output_format == "markdown":
         content = render_markdown(
-            career, locale, style_id, preserve_record_order=variant_id is not None
+            career,
+            locale,
+            style_id,
+            preserve_record_order=variant_id is not None,
+            show_link_urls=show_link_urls,
         ).encode()
     elif output_format == "html":
         content = render_html(
@@ -282,6 +292,7 @@ def write_resume(
             style_id,
             resume_color,
             preserve_record_order=variant_id is not None,
+            show_link_urls=show_link_urls,
         ).encode()
     elif output_format == "pdf":
         content = (pdf_renderer or PlaywrightPdfRenderer()).render(
@@ -291,6 +302,7 @@ def write_resume(
                 style_id,
                 resume_color,
                 preserve_record_order=variant_id is not None,
+                show_link_urls=show_link_urls,
             )
         )
     else:
@@ -300,6 +312,7 @@ def write_resume(
             style_id,
             resume_color,
             preserve_record_order=variant_id is not None,
+            show_link_urls=show_link_urls,
         )
     _atomic_write(path, content)
     if output_format == "pdf" and variant_id is None:
@@ -307,7 +320,9 @@ def write_resume(
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         metadata = {
             "schema_version": _PDF_CACHE_VERSION,
-            "input_sha256": _pdf_cache_key(career, locale, style_id, resume_color),
+            "input_sha256": _pdf_cache_key(
+                career, locale, style_id, resume_color, show_link_urls
+            ),
             "artifact_sha256": hashlib.sha256(content).hexdigest(),
         }
         _atomic_write(
@@ -326,6 +341,7 @@ def is_resume_current(
     style_id: ResumeStyleId = "clean",
     resume_color: str | None = None,
     variant_id: str | None = None,
+    show_link_urls: bool = False,
 ) -> bool:
     """Return whether a canonical PDF matches all current render inputs."""
     if output_format != "pdf" or variant_id is not None:
@@ -344,7 +360,7 @@ def is_resume_current(
     return (
         metadata.get("schema_version") == _PDF_CACHE_VERSION
         and metadata.get("input_sha256")
-        == _pdf_cache_key(career, locale, style_id, resume_color)
+        == _pdf_cache_key(career, locale, style_id, resume_color, show_link_urls)
         and metadata.get("artifact_sha256") == artifact_hash
     )
 
@@ -358,6 +374,7 @@ def _pdf_cache_key(
     locale: ResumeLocale,
     style_id: ResumeStyleId,
     resume_color: str | None,
+    show_link_urls: bool,
 ) -> str:
     style = load_style(style_id)
     payload = {
@@ -366,6 +383,7 @@ def _pdf_cache_key(
         "locale": locale,
         "style_id": style_id,
         "resume_color": resume_color,
+        "show_link_urls": show_link_urls,
         "style": style.manifest.model_dump(mode="json"),
         "template": style.template,
         "css": style.css,
@@ -425,6 +443,7 @@ def _presentation(
     career: CareerDocument,
     locale: ResumeLocale,
     preserve_record_order: bool = False,
+    show_link_urls: bool = False,
 ) -> ResumePresentation:
     profile = career.profile
     links = {**profile.links}
@@ -443,6 +462,7 @@ def _presentation(
             item for item in (profile.location, profile.email, profile.phone) if item
         ),
         links=tuple(links.items()),
+        show_link_urls=show_link_urls,
         experience=(
             career.experience
             if preserve_record_order
@@ -461,7 +481,10 @@ def _markdown_header(
 ) -> list[str]:
     profile = presentation.career.profile
     contact = " | ".join(presentation.contacts)
-    links = [f"{name}: {url}" for name, url in presentation.links]
+    links = [
+        f"[{url if presentation.show_link_urls else name}]({url})"
+        for name, url in presentation.links
+    ]
     if variant == "classic":
         values = [profile.name, "=" * len(profile.name), f"*{profile.title}*"]
     elif variant == "modern":
@@ -548,7 +571,7 @@ def _html_parts(
     profile = presentation.career.profile
     contact = " | ".join(escape(item) for item in presentation.contacts)
     links = " ".join(
-        f'<a href="{escape(url, quote=True)}">{escape(name)}</a>'
+        f'<a href="{escape(url, quote=True)}">{_link_text(name, url, presentation.show_link_urls)}</a>'
         for name, url in presentation.links
     )
     header_parts = [
@@ -557,7 +580,7 @@ def _html_parts(
     ]
     if style.id.startswith("compact-executive"):
         top_items = [escape(item) for item in presentation.contacts] + [
-            f'<a href="{escape(url, quote=True)}">{escape(name)}</a>'
+            f'<a href="{escape(url, quote=True)}">{_link_text(name, url, presentation.show_link_urls)}</a>'
             for name, url in presentation.links
         ]
         if top_items:
@@ -618,12 +641,11 @@ def _html_parts(
         main_sections.extend(secondary)
         sidebar = ""
     else:
-        compact_link_labels = _uses_compact_link_labels(style)
         sidebar_contact = "".join(
             f"<p>{escape(item)}</p>" for item in presentation.contacts
         ) + "".join(
             f'<p><a href="{escape(url, quote=True)}">'
-            f"{escape(name) if compact_link_labels else f'{escape(name)}: {escape(url)}'}</a></p>"
+            f"{_link_text(name, url, presentation.show_link_urls)}</a></p>"
             for name, url in presentation.links
         )
         if style.id.startswith("left-rail"):
@@ -644,10 +666,8 @@ def _html_parts(
     return "".join(header_parts), "".join(main_sections), sidebar
 
 
-def _uses_compact_link_labels(style: StyleManifest) -> bool:
-    return style.id.startswith(
-        ("left-rail", "detail-sidebar", "sidebar", "split-header")
-    )
+def _link_text(name: str, url: str, show_url: bool) -> str:
+    return escape(url if show_url else name)
 
 
 def _html_timeline_parts(
@@ -656,7 +676,7 @@ def _html_timeline_parts(
     profile = presentation.career.profile
     contact = " | ".join(escape(item) for item in presentation.contacts)
     links = " ".join(
-        f'<a href="{escape(url, quote=True)}">{escape(name)}</a>'
+        f'<a href="{escape(url, quote=True)}">{_link_text(name, url, presentation.show_link_urls)}</a>'
         for name, url in presentation.links
     )
     header = (
@@ -819,7 +839,6 @@ def _docx_header(
     style: StyleManifest,
     *,
     include_contacts: bool,
-    compact_link_labels: bool = False,
     inline_top_items: bool = False,
 ) -> None:
     profile = presentation.career.profile
@@ -847,7 +866,11 @@ def _docx_header(
         for label, url in presentation.links:
             if paragraph.runs:
                 paragraph.add_run("  ●  ")
-            _docx_hyperlink(paragraph, label, url)
+            _docx_hyperlink(
+                paragraph,
+                url if presentation.show_link_urls else label,
+                url,
+            )
         paragraph.alignment = alignment
     elif include_contacts and presentation.contacts:
         paragraph = document.add_paragraph(" | ".join(presentation.contacts))
@@ -855,10 +878,9 @@ def _docx_header(
     if include_contacts and not inline_top_items:
         for label, url in presentation.links:
             paragraph = document.add_paragraph()
-            if compact_link_labels:
-                _docx_hyperlink(paragraph, label, url)
-            else:
-                paragraph.add_run(f"{label}: {url}")
+            _docx_hyperlink(
+                paragraph, url if presentation.show_link_urls else label, url
+            )
             paragraph.alignment = alignment
 
 
@@ -952,10 +974,7 @@ def _docx_sidebar_layout(
         sidebar_cell.add_paragraph(item)
     for label, url in presentation.links:
         paragraph = sidebar_cell.add_paragraph()
-        if _uses_compact_link_labels(style):
-            _docx_hyperlink(paragraph, label, url)
-        else:
-            paragraph.add_run(f"{label}: {url}")
+        _docx_hyperlink(paragraph, url if presentation.show_link_urls else label, url)
     _docx_secondary_sections(sidebar_cell, presentation, style)
     _remove_empty_leading_paragraph(main_cell)
     _remove_empty_leading_paragraph(sidebar_cell)
@@ -985,7 +1004,6 @@ def _docx_left_rail_layout(
         presentation,
         style,
         include_contacts=True,
-        compact_link_labels=True,
     )
     _docx_secondary_sections(rail_cell, presentation, style)
     _docx_main_sections(main_cell, presentation, style, include_secondary=False)

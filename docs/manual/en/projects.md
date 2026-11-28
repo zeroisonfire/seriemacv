@@ -58,6 +58,9 @@ Run `seriemacv career locale validate <project> --language es` before rendering.
 The two schemas are strict: application translations cannot be embedded under
 `catalog` in a career locale.
 
+Set `show_link_urls: true` to display full profile link addresses instead of link
+names in Markdown, HTML, PDF and DOCX. The default is `false` (names only).
+
 Projects created before `resume_style` or `resume_color` existed remain compatible and
 use `clean` and mascot green `#647D74`.
 Unknown configuration fields are rejected to expose spelling mistakes early.

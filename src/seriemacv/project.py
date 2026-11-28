@@ -239,6 +239,7 @@ class ProjectConfiguration(BaseModel):
     resume_language: str = "pt-BR"
     resume_style: ResumeStyleId = "clean"
     resume_color: str = "647D74"
+    show_link_urls: bool = False
     match_weights: MatchWeights = Field(default_factory=MatchWeights)
     operation_metrics: OperationMetricsConfiguration = Field(
         default_factory=OperationMetricsConfiguration

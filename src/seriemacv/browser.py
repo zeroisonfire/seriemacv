@@ -792,6 +792,7 @@ def _prepare_resume_attachment(
         style_id=style_id,
         resume_color=configuration.resume_color,
         variant_id=document.variant_id,
+        show_link_urls=configuration.show_link_urls,
     )
     relative_resume = resume.relative_to(project_path).as_posix()
     attachments = [*document.attachments]

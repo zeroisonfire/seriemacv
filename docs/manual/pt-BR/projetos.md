@@ -59,6 +59,9 @@ Antes de renderizar, execute
 Os dois schemas são estritos: traduções da aplicação não podem ser colocadas em um
 campo `catalog` dentro do locale de carreira.
 
+Use `show_link_urls: true` para exibir apenas os endereços completos dos links do
+perfil em Markdown, HTML, PDF e DOCX. O padrão é `false` (apenas os nomes).
+
 Projetos criados antes de `resume_style` ou `resume_color` continuam compatíveis e usam
 `clean` e o verde do mascote `#647D74`. Campos desconhecidos na configuração são
 rejeitados para revelar erros de digitação cedo.

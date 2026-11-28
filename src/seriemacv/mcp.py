@@ -928,6 +928,7 @@ def _prepare_resume_render(
             style_id=style_id,
             resume_color=configuration.resume_color,
             variant_id=variant_id,
+            show_link_urls=configuration.show_link_urls,
         ),
         warnings=(
             ["PDF confirmation launches local Playwright when the cache is stale."]

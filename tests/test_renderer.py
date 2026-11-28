@@ -49,6 +49,54 @@ def _docx_resume_headings(document: Document) -> list[object]:
 
 
 class MarkdownRendererTests(unittest.TestCase):
+    def test_visible_link_urls_are_optional_across_layouts(self) -> None:
+        career = self._career()
+        self.assertIn(
+            "[Portfolio](https://example.invalid/seriema)",
+            render_markdown(career, "en"),
+        )
+        self.assertIn(
+            "[https://example.invalid/seriema](https://example.invalid/seriema)",
+            render_markdown(career, "en", show_link_urls=True),
+        )
+        for style in ("clean", "timeline", "sidebar", "left-rail", "compact-executive"):
+            with self.subTest(style=style):
+                html = render_html(career, "en", style, show_link_urls=True)
+                for label, url in career.profile.links.items():
+                    self.assertIn(f'">{url}</a>', html)
+                    self.assertNotIn(f"{label}: {url}", html)
+                docx = Document(
+                    BytesIO(render_docx(career, "en", style, show_link_urls=True))
+                )
+                xml = docx.element.xml
+                for url in career.profile.links.values():
+                    self.assertIn(url, xml)
+                for label, url in career.profile.links.items():
+                    self.assertNotIn(f"{label}: {url}", xml)
+                short = render_html(career, "en", style)
+                for label in career.profile.links:
+                    self.assertIn(f">{label}</a>", short)
+
+    def test_visible_link_urls_invalidate_pdf_cache(self) -> None:
+        class FakePdf:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def render(self, html: str) -> bytes:
+                self.calls += 1
+                return f"%PDF-{self.calls}".encode()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            fake = FakePdf()
+            career = self._career()
+            write_resume(path, career, "en", "pdf", fake)
+            write_resume(path, career, "en", "pdf", fake, show_link_urls=True)
+            self.assertEqual(fake.calls, 2)
+            self.assertTrue(
+                is_resume_current(path, career, "en", "pdf", show_link_urls=True)
+            )
+
     def test_all_styles_render_markdown_html_and_docx_in_both_locales(self) -> None:
         for style_id in STYLE_IDS:
             for locale in ("pt-BR", "en"):
@@ -96,17 +144,8 @@ class MarkdownRendererTests(unittest.TestCase):
                             else "Professional Experience"
                         )
                         self.assertIn(expected_heading, table_text)
-                        if style_id.startswith(
-                            ("left-rail", "detail-sidebar", "sidebar", "split-header")
-                        ):
-                            self.assertIn("Portfolio", table_text)
-                            self.assertNotIn(
-                                "https://example.invalid/seriema", table_text
-                            )
-                        else:
-                            self.assertIn(
-                                "Portfolio: https://example.invalid/seriema", table_text
-                            )
+                        self.assertIn("Portfolio", table_text)
+                        self.assertNotIn("https://example.invalid/seriema", table_text)
                         self.assertIn('w:val="nil"', document.tables[0]._tbl.xml)
                     elif manifest.layout == "timeline":
                         self.assertIn('class="timeline-record"', html)
@@ -436,7 +475,7 @@ class MarkdownRendererTests(unittest.TestCase):
         self.assertIn(f"Build {chr(0x2014)} Systems - Earlier Corp", texts)
         self.assertIn("Jan 2024", "\n".join(texts))
         self.assertIn("Present", "\n".join(texts))
-        self.assertIn("Portfolio: https://example.invalid/seriema", texts)
+        self.assertIn("Portfolio", texts)
         self.assertNotIn("Advanced", "\n".join(texts))
         self.assertTrue(
             any(
@@ -853,6 +892,31 @@ class MarkdownRendererTests(unittest.TestCase):
 
 
 class ResumeRenderCliTests(unittest.TestCase):
+    def test_cli_honors_visible_link_urls_setting(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            project_path = Path(directory) / "project"
+            create_project(project_path, project_name="Example", resume_language="en")
+            self._write_complete_career(project_path)
+            career_path = project_path / "career.yml"
+            career_path.write_text(
+                career_path.read_text(encoding="utf-8").replace(
+                    "  email: seriema@example.invalid\n",
+                    "  email: seriema@example.invalid\n  linkedin: https://example.invalid/profile\n",
+                ),
+                encoding="utf-8",
+            )
+            configuration = project_path / "seriemacv.yml"
+            with configuration.open("a", encoding="utf-8") as stream:
+                stream.write("show_link_urls: true\n")
+            with redirect_stdout(StringIO()):
+                result = main(
+                    ["resume", "render", str(project_path), "--format", "html"]
+                )
+            self.assertEqual(result, 0)
+            html = (project_path / "exports/resume.en.html").read_text(encoding="utf-8")
+            self.assertIn("https://", html)
+            self.assertRegex(html, r'<a href="(https://[^"]+)">\1</a>')
+
     def test_cli_reports_and_reuses_a_current_pdf_cache(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             project_path = Path(temporary_directory) / "career-project"
