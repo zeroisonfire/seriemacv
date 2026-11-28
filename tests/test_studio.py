@@ -4,7 +4,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from seriemacv.applications import ApplicationDocument, create_application
 from seriemacv.project import create_project
@@ -12,6 +13,30 @@ from seriemacv.studio import create_studio_server
 
 
 class StudioTests(unittest.TestCase):
+    def test_rejects_untrusted_host_and_traversal(self) -> None:
+        import threading
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project_path = Path(temporary_directory) / "career"
+            create_project(project_path, project_name="Career")
+            server = create_studio_server(project_path)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base_url = f"http://127.0.0.1:{server.server_port}"
+            try:
+                request = Request(
+                    f"{base_url}/api/jobs", headers={"Host": "evil.example"}
+                )
+                with self.assertRaises(HTTPError) as rejected:
+                    urlopen(request)
+                self.assertEqual(rejected.exception.code, 403)
+                with self.assertRaises(HTTPError) as traversal:
+                    urlopen(f"{base_url}/api/match/%2e%2e%2fcareer")
+                self.assertEqual(traversal.exception.code, 400)
+            finally:
+                server.shutdown()
+                server.server_close()
+
     def test_local_studio_serves_read_only_job_and_match_views(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             project_path = Path(temporary_directory) / "career"

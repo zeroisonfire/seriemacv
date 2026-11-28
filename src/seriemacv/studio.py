@@ -6,6 +6,7 @@ import json
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 from urllib.parse import unquote, urlparse
 
 from seriemacv.applications import (
@@ -13,7 +14,7 @@ from seriemacv.applications import (
     load_application,
     pending_questions,
 )
-from seriemacv.jobs import load_job, load_jobs
+from seriemacv.jobs import job_path, load_job, load_jobs
 from seriemacv.matching import match_job
 from seriemacv.privacy import redact_sensitive_text
 from seriemacv.project import load_project_configuration
@@ -27,6 +28,14 @@ def create_studio_server(
 
     class StudioHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:  # noqa: N802
+            address, port = cast(tuple[str, int], self.server.server_address)
+            allowed_hosts = {f"{address}:{port}"}
+            if address == "127.0.0.1":
+                allowed_hosts.add(f"localhost:{port}")
+            hosts = self.headers.get_all("Host", [])
+            if len(hosts) != 1 or hosts[0] not in allowed_hosts:
+                self.send_error(HTTPStatus.FORBIDDEN, "Invalid Host")
+                return
             path = urlparse(self.path).path
             try:
                 if path == "/":
@@ -40,7 +49,7 @@ def create_studio_server(
                     )
                 elif path.startswith("/api/match/"):
                     job_id = unquote(path.removeprefix("/api/match/"))
-                    job = load_job(resolved_path / "jobs" / f"{job_id}.yml")
+                    job = load_job(job_path(resolved_path, job_id))
                     report = match_job(
                         resolved_path,
                         job,

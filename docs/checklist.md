@@ -54,6 +54,8 @@ currículo, com vagas, match e tailoring locais disponíveis.
 - [x] Manter `.doc` fora do produto; a compatibilidade editável termina em DOCX.
 - [x] Adicionar CLI para editar dados estruturados, validar e renderizar currículo.
 - [x] Cobrir YAML, validação e renderização com testes e fixtures.
+- [ ] Permitir separar experiências na mesma empresa em períodos distintos, incluindo
+  saídas e retornos, preservando as datas e a apresentação de cada período.
 
 ## MVP 1 — Career Library e assistência por IA
 

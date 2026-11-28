@@ -77,3 +77,5 @@ revisada; o token falha se algum arquivo afetado mudar nesse intervalo.
 Inicie o primeiro workspace de vagas somente leitura com
 `seriemacv studio .\minha-carreira`. Ele atende apenas em `127.0.0.1` por padrão,
 mostra vagas importadas e seus relatórios determinísticos e não oferece edição ou envio.
+O Studio valida o host solicitado para reduzir a exposição a DNS rebinding. Ele não
+autentica processos locais; use-o em uma máquina confiável e encerre-o ao terminar.

@@ -86,3 +86,6 @@ Start the initial read-only job workspace with
 `seriemacv studio .\my-career`. It listens only on `127.0.0.1` by default and shows
 imported jobs and their live deterministic match reports. It has no editing or
 submission controls.
+Studio checks the requested host to reduce DNS-rebinding exposure. It does not
+authenticate local processes, so run it only on a trusted machine and close it when
+finished.
